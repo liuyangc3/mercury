@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nit AI</title>
+    <link rel="stylesheet" href="/src/popup/popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header>
+        <div>
+          <h1>Nit AI</h1>
+          <p id="status">Loading…</p>
+        </div>
+        <button id="open-options" type="button">Settings</button>
+      </header>
+
+      <label>
+        Provider
+        <select id="provider"></select>
+      </label>
+      <label>
+        Model
+        <input id="model" type="text" spellcheck="false" />
+      </label>
+      <label>
+        API key
+        <input id="api-key" type="password" autocomplete="off" />
+      </label>
+
+      <div class="row">
+        <button id="save" type="button">Save</button>
+        <button id="test" type="button">Test connection</button>
+      </div>
+      <div class="row">
+        <button id="analyze" type="button" class="primary">Analyze this page</button>
+      </div>
+
+      <section>
+        <h2>GitHub Enterprise</h2>
+        <div class="row">
+          <input id="ghes-host" type="text" placeholder="git.company.com" spellcheck="false" />
+          <button id="add-ghes" type="button">Add</button>
+        </div>
+        <ul id="ghes-list"></ul>
+      </section>
+      <p id="message" class="message"></p>
+    </main>
+    <script type="module" src="/src/popup/popup.ts"></script>
+  </body>
+</html>

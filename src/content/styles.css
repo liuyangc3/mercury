@@ -1,0 +1,156 @@
+.nit-ai-toolbar {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 220px;
+  padding: 10px 12px;
+  border: 1px solid var(--nit-line, #d0d7de);
+  border-radius: 10px;
+  background: var(--nit-bg, #ffffff);
+  color: var(--nit-fg, #1f2328);
+  box-shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
+  font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.nit-ai-toolbar[data-theme="dark"],
+.nit-ai-file-btn[data-theme="dark"],
+.nit-ai-selection-bar[data-theme="dark"],
+html[data-color-mode="dark"] .nit-ai-toolbar,
+html[data-color-mode="dark"] .nit-ai-file-btn,
+html[data-color-mode="dark"] .nit-ai-selection-bar,
+html[data-nit-ai-theme="dark"] .nit-ai-toolbar,
+html[data-nit-ai-theme="dark"] .nit-ai-file-btn,
+html[data-nit-ai-theme="dark"] .nit-ai-selection-bar {
+  --nit-bg: #161b22;
+  --nit-fg: #e6edf3;
+  --nit-muted: #8b949e;
+  --nit-line: #30363d;
+  --nit-accent: #8b9cff;
+  --nit-hover: #21262d;
+}
+
+.nit-ai-toolbar[data-theme="light"],
+.nit-ai-file-btn[data-theme="light"],
+.nit-ai-selection-bar[data-theme="light"],
+html[data-color-mode="light"] .nit-ai-toolbar,
+html[data-color-mode="light"] .nit-ai-file-btn,
+html[data-color-mode="light"] .nit-ai-selection-bar,
+html[data-nit-ai-theme="light"] .nit-ai-toolbar,
+html[data-nit-ai-theme="light"] .nit-ai-file-btn,
+html[data-nit-ai-theme="light"] .nit-ai-selection-bar {
+  --nit-bg: #ffffff;
+  --nit-fg: #1f2328;
+  --nit-muted: #656d76;
+  --nit-line: #d0d7de;
+  --nit-accent: #4f46e5;
+  --nit-hover: #f6f8fa;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-color-mode="auto"] .nit-ai-toolbar,
+  html[data-color-mode="auto"] .nit-ai-file-btn,
+  html[data-color-mode="auto"] .nit-ai-selection-bar {
+    --nit-bg: #161b22;
+    --nit-fg: #e6edf3;
+    --nit-muted: #8b949e;
+    --nit-line: #30363d;
+    --nit-accent: #8b9cff;
+    --nit-hover: #21262d;
+  }
+}
+
+.nit-ai-toolbar-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.nit-ai-toolbar-status {
+  color: var(--nit-muted, #656d76);
+}
+
+.nit-ai-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nit-ai-btn,
+.nit-ai-file-btn {
+  appearance: none;
+  border: 1px solid var(--nit-line, #d0d7de);
+  background: var(--nit-hover, #f6f8fa);
+  color: inherit;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nit-ai-btn:hover,
+.nit-ai-file-btn:hover {
+  border-color: var(--nit-accent, #4f46e5);
+}
+
+.nit-ai-btn[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.nit-ai-file-btn {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--nit-fg, #1f2328);
+  background: var(--nit-hover, #f6f8fa);
+  border-color: var(--nit-line, #d0d7de);
+}
+
+.nit-ai-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--nit-muted, #656d76);
+}
+
+.nit-ai-selection-bar {
+  position: absolute;
+  z-index: 2147483000;
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2328;
+  box-shadow: 0 6px 18px rgba(31, 35, 40, 0.12);
+  font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.nit-ai-selection-bar[data-theme="dark"],
+html[data-color-mode="dark"] .nit-ai-selection-bar,
+html[data-nit-ai-theme="dark"] .nit-ai-selection-bar {
+  background: #161b22;
+  color: #e6edf3;
+  border-color: #30363d;
+}
+
+.nit-ai-host {
+  display: block;
+  margin: 6px 8px 8px;
+}
+
+.nit-ai-gutter-spacer {
+  display: block;
+}
+
+.nit-ai-row > td {
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}

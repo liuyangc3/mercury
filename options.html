@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nit AI settings</title>
+    <link rel="stylesheet" href="/src/options/options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Nit AI</h1>
+        <p>Inline review suggestions for GitHub and GitHub Enterprise Server.</p>
+      </header>
+
+      <section>
+        <h2>AI provider</h2>
+        <label>Provider <select id="provider"></select></label>
+        <p id="provider-hint" class="hint"></p>
+        <label>API style
+          <select id="api-style">
+            <option value="openai">OpenAI-compatible</option>
+            <option value="anthropic">Anthropic-compatible</option>
+          </select>
+        </label>
+        <label>Base URL <input id="base-url" type="text" spellcheck="false" /></label>
+        <label>API key <input id="api-key" type="password" autocomplete="off" /></label>
+        <label>Model <input id="model" type="text" spellcheck="false" /></label>
+        <p class="hint">Examples: gpt-4o-mini, claude-3-5-sonnet-latest, or any LiteLLM alias such as azure/gpt-4o.</p>
+        <div class="row">
+          <button id="save" type="button" class="primary">Save</button>
+          <button id="test" type="button">Test connection</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Review</h2>
+        <label>Language
+          <select id="language">
+            <option value="auto">Auto</option>
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label>Custom instructions
+          <textarea id="instructions" rows="5" placeholder="e.g. Flag missing tests. Prefer the team's error-handling style."></textarea>
+        </label>
+        <label>Max characters per file or diff
+          <input id="max-chars" type="number" min="2000" max="200000" step="1000" />
+        </label>
+        <label class="check"><input id="auto-analyze" type="checkbox" /> Auto-analyze visible files</label>
+      </section>
+
+      <section>
+        <h2>GitHub Enterprise Server</h2>
+        <p class="hint">Add each GHES hostname. Chrome will ask for permission, then Nit AI injects on that domain.</p>
+        <div class="row">
+          <input id="ghes-host" type="text" placeholder="git.company.com" spellcheck="false" />
+          <button id="add-ghes" type="button">Add host</button>
+        </div>
+        <ul id="ghes-list"></ul>
+      </section>
+
+      <p id="message" class="message"></p>
+    </main>
+    <script type="module" src="/src/options/options.ts"></script>
+  </body>
+</html>
