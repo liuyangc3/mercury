@@ -1,5 +1,11 @@
-import { renderPatchCardHtml } from "../lib/chat-diff";
-import { escapeHtml, renderMarkdown, renderPlainMessage } from "../lib/chat-markdown";
+import { overlayHasPath, renderPatchCardHtml } from "../lib/chat-diff";
+import {
+  escapeHtml,
+  renderChatBootErrorHtml,
+  renderMarkdown,
+  renderPlainMessage,
+  renderThreadItemHtml,
+} from "../lib/chat-markdown";
 import { contextBadgeLabel, matchSlashCommands } from "../lib/chat-slash";
 import type {
   ChatEvent,
@@ -113,7 +119,7 @@ function renderMessage(message: ChatMessageRecord, previous?: ChatMessageRecord)
   if (message.patches?.length) {
     for (const card of message.patches) {
       const wrap = document.createElement("div");
-      wrap.innerHTML = renderPatchCardHtml(card);
+      wrap.innerHTML = renderPatchCardHtml(card, { cleared: !overlayHasPath(thread?.overlay, card.path) });
       row.appendChild(wrap.firstElementChild!);
     }
   }
@@ -126,7 +132,7 @@ function renderEmpty(): void {
       <h2>Ask Mercury about this codebase</h2>
       <p>Ask questions, search files, or request a local virtual edit. GitHub is never changed until you copy a patch yourself.</p>
       <div class="chips">
-        ${STARTERS.map((item) => `<button type="button" class="chip" data-prompt="${item.prompt.replace(/"/g, "&quot;")}">${item.label}</button>`).join("")}
+        ${STARTERS.map((item) => `<button type="button" class="chip" data-prompt="${escapeHtml(item.prompt)}">${escapeHtml(item.label)}</button>`).join("")}
       </div>
     </div>
   `;
@@ -166,7 +172,7 @@ function renderThreads(): void {
     button.type = "button";
     button.className = `thread-item${item.id === thread?.id ? " active" : ""}`;
     button.dataset.threadId = item.id;
-    button.innerHTML = `${item.title}<small>${contextBadgeLabel(item.context)}</small>`;
+    button.innerHTML = renderThreadItemHtml(item.title, contextBadgeLabel(item.context));
     threadListEl.appendChild(button);
   }
   if (thread) pickerEl.value = thread.id;
@@ -215,7 +221,7 @@ function updateSlashPicker(): void {
   }
   slashEl.hidden = false;
   slashEl.innerHTML = matches
-    .map((item) => `<button type="button" data-slash="${item.name}"><strong>${item.name}</strong> ${item.description}</button>`)
+    .map((item) => `<button type="button" data-slash="${escapeHtml(item.name)}"><strong>${escapeHtml(item.name)}</strong> ${escapeHtml(item.description)}</button>`)
     .join("");
 }
 
@@ -399,6 +405,7 @@ transcriptEl.addEventListener("click", (event) => {
   if (action.dataset.patchAction === "suggestion" && card?.suggestion) void copyText(card.suggestion);
   if (action.dataset.patchAction === "export" && card) downloadPatch(`${path.replace(/\//g, "-")}.patch`, card.patch);
   if (action.dataset.patchAction === "undo") {
+    if (action.disabled) return;
     void send<ChatThread>({ type: "CHAT_CLEAR_PATCH", payload: { threadId: thread.id, path } }).then((response) => {
       if (response.ok && response.data) {
         thread = response.data;
@@ -436,5 +443,5 @@ document.addEventListener("click", (event) => {
 applyLayout();
 autoGrow();
 void refreshBootstrap().catch((error: unknown) => {
-  transcriptEl.innerHTML = `<div class="empty"><h2>Could not open chat</h2><p>${error instanceof Error ? error.message : "Unknown error"}</p></div>`;
+  transcriptEl.innerHTML = renderChatBootErrorHtml(error instanceof Error ? error.message : "Unknown error");
 });

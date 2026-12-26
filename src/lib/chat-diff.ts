@@ -41,22 +41,33 @@ export function renderUnifiedDiffHtml(patch: string): string {
     .join("");
 }
 
-export function renderPatchCardHtml(card: ChatPatchCard): string {
+export function overlayHasPath(
+  overlay: Record<string, Record<string, unknown>> | null | undefined,
+  path: string,
+): boolean {
+  if (!overlay) return false;
+  return Object.values(overlay).some((files) => Boolean(files && path in files));
+}
+
+export function renderPatchCardHtml(card: ChatPatchCard, options: { cleared?: boolean } = {}): string {
+  const cleared = Boolean(options.cleared);
   const suggestion = card.suggestion
-    ? `<button type="button" class="patch-action" data-patch-action="suggestion" data-path="${escapeHtml(card.path)}">Copy GitHub suggestion</button>`
+    ? `<button type="button" class="patch-action" data-patch-action="suggestion" data-path="${escapeHtml(card.path)}"${cleared ? " disabled" : ""}>Copy GitHub suggestion</button>`
     : "";
+  const clearedBadge = cleared ? `<span class="patch-cleared">Cleared</span>` : "";
   return `
-    <article class="patch-card" data-path="${escapeHtml(card.path)}">
+    <article class="patch-card${cleared ? " cleared" : ""}" data-path="${escapeHtml(card.path)}">
       <header class="patch-card-head">
         <span class="patch-path">${escapeHtml(card.path)}</span>
         <span class="patch-stats"><span class="add">+${card.added}</span> / <span class="del">-${card.removed}</span></span>
+        ${clearedBadge}
       </header>
       <div class="patch-diff">${renderUnifiedDiffHtml(card.patch)}</div>
       <footer class="patch-card-actions">
-        <button type="button" class="patch-action" data-patch-action="copy" data-path="${escapeHtml(card.path)}">Copy patch</button>
-        <button type="button" class="patch-action" data-patch-action="export" data-path="${escapeHtml(card.path)}">Export .patch</button>
+        <button type="button" class="patch-action" data-patch-action="copy" data-path="${escapeHtml(card.path)}"${cleared ? " disabled" : ""}>Copy patch</button>
+        <button type="button" class="patch-action" data-patch-action="export" data-path="${escapeHtml(card.path)}"${cleared ? " disabled" : ""}>Export .patch</button>
         ${suggestion}
-        <button type="button" class="patch-action" data-patch-action="undo" data-path="${escapeHtml(card.path)}">Undo / Clear patch</button>
+        <button type="button" class="patch-action" data-patch-action="undo" data-path="${escapeHtml(card.path)}"${cleared ? " disabled" : ""}>Undo / Clear patch</button>
       </footer>
     </article>
   `;

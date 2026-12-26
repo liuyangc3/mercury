@@ -10,18 +10,31 @@ export function escapeHtml(value: string): string {
 }
 
 function renderInline(text: string): string {
-  let html = escapeHtml(text);
-  html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+  const codes: string[] = [];
+  const withCodes = text.replace(/`([^`]+)`/g, (_match, code: string) => {
+    const index = codes.length;
+    codes.push(`<code>${escapeHtml(code)}</code>`);
+    return `\u0000CODE${index}\u0000`;
+  });
+  let html = escapeHtml(withCodes);
   html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  html = html.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+  html = html.replace(/(^|[^\w])__([^_\n]+)__(?!\w)/g, "$1<strong>$2</strong>");
   html = html.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
-  html = html.replace(/(^|[^_])_([^_\n]+)_(?!_)/g, "$1<em>$2</em>");
+  html = html.replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, "$1<em>$2</em>");
   html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, href: string) => {
     const decoded = href.replace(/&amp;/g, "&").replace(/&quot;/g, '"');
     if (!SAFE_LINK.test(decoded)) return label;
     return `<a href="${escapeHtml(decoded)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
   });
-  return html;
+  return html.replace(/\u0000CODE(\d+)\u0000/g, (_match, index: string) => codes[Number(index)] ?? "");
+}
+
+export function renderThreadItemHtml(title: string, contextLabel: string): string {
+  return `${escapeHtml(title)}<small>${escapeHtml(contextLabel)}</small>`;
+}
+
+export function renderChatBootErrorHtml(message: string): string {
+  return `<div class="empty"><h2>Could not open chat</h2><p>${escapeHtml(message)}</p></div>`;
 }
 
 function flushParagraph(lines: string[], out: string[]): void {

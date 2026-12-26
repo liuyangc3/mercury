@@ -36,6 +36,11 @@
 }
 
 * { box-sizing: border-box; }
+[hidden],
+.menu[hidden],
+.slash-picker[hidden] {
+  display: none !important;
+}
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
 body {
   font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -227,6 +232,15 @@ button, textarea, select { font: inherit; color: inherit; }
   flex-wrap: wrap;
 }
 .patch-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.patch-cleared {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.patch-card.cleared { opacity: 0.78; }
+.patch-action[disabled] { opacity: 0.55; cursor: default; }
 .patch-stats .add { color: var(--add); }
 .patch-stats .del { color: var(--del); }
 .patch-diff { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow: auto; max-height: 280px; }
