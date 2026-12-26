@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileCacheKey, RepoCache, treeCacheKey } from "../src/lib/repo-cache";
+import { fileCacheKey, refCacheKey, RepoCache, treeCacheKey } from "../src/lib/repo-cache";
 
 describe("repository cache", () => {
   it("keys entries by host, owner/repo, and sha/ref", async () => {
@@ -117,6 +117,25 @@ describe("repository cache", () => {
     const stats = await cache.stats();
     expect(stats.entries).toBe(0);
     expect(stats.backend).toBe("memory");
+  });
+
+  it("expires ref to SHA mappings on the short ref TTL", async () => {
+    let now = 1_000;
+    const cache = new RepoCache({ forceMemory: true, refTtlMs: 60, now: () => now });
+    const key = refCacheKey("github.com", "acme", "app", "main");
+    expect(key).toBe("github.com|acme/app|main|ref");
+    await cache.set({
+      key,
+      kind: "ref",
+      host: "github.com",
+      owner: "acme",
+      repo: "app",
+      ref: "main",
+      payload: "a".repeat(40),
+    });
+    expect(await cache.get(key)).toBe("a".repeat(40));
+    now = 1_070;
+    expect(await cache.get(key)).toBeUndefined();
   });
 
   it("falls back to memory when IndexedDB is unavailable", async () => {

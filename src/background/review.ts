@@ -216,6 +216,7 @@ export async function runReview(
   const api = new RepoApi({
     settings,
     sessionFetch: runtime.sessionFetch,
+    cache: repoCache,
   });
   const workspace = new McpWorkspace({
     api,
@@ -239,7 +240,7 @@ export async function testConnection(settings: Settings): Promise<{ ok: true; pr
 
 export function workspaceFor(settings: Settings, context: RepoContext, runtime: ReviewRuntime = {}): McpWorkspace {
   return new McpWorkspace({
-    api: new RepoApi({ settings, sessionFetch: runtime.sessionFetch }),
+    api: new RepoApi({ settings, sessionFetch: runtime.sessionFetch, cache: repoCache }),
     cache: repoCache,
     overlay: sessionOverlay,
     context,

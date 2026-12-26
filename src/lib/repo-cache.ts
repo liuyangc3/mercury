@@ -1,8 +1,8 @@
-import { REPO_CACHE_BRANCH_TTL_MS, REPO_CACHE_BUDGET_BYTES } from "../shared/defaults";
+import { REPO_CACHE_BRANCH_TTL_MS, REPO_CACHE_BUDGET_BYTES, REPO_CACHE_REF_TTL_MS } from "../shared/defaults";
 import type { CacheStats } from "../shared/types";
 import { cacheRepoKey, isCommitSha } from "./repo-context";
 
-export type CacheKind = "tree" | "file";
+export type CacheKind = "tree" | "file" | "ref";
 
 export interface CacheRecord {
   key: string;
@@ -22,6 +22,7 @@ export interface CacheRecord {
 export interface RepoCacheOptions {
   budgetBytes?: number;
   branchTtlMs?: number;
+  refTtlMs?: number;
   now?: () => number;
   forceMemory?: boolean;
 }
@@ -45,6 +46,10 @@ export function treeCacheKey(host: string, owner: string, repo: string, shaOrRef
 
 export function fileCacheKey(host: string, owner: string, repo: string, shaOrRef: string, path: string): string {
   return `${cacheRepoKey(host, owner, repo, shaOrRef)}|file|${path}`;
+}
+
+export function refCacheKey(host: string, owner: string, repo: string, ref: string): string {
+  return `${cacheRepoKey(host, owner, repo, ref)}|ref`;
 }
 
 function isExpired(record: CacheRecord, now: number, ttlMs: number): boolean {
@@ -157,14 +162,20 @@ export class RepoCache {
   private misses = 0;
   private readonly budgetBytes: number;
   private readonly branchTtlMs: number;
+  private readonly refTtlMs: number;
   private readonly now: () => number;
   private readonly forceMemory: boolean;
 
   constructor(options: RepoCacheOptions = {}) {
     this.budgetBytes = options.budgetBytes ?? REPO_CACHE_BUDGET_BYTES;
     this.branchTtlMs = options.branchTtlMs ?? REPO_CACHE_BRANCH_TTL_MS;
+    this.refTtlMs = options.refTtlMs ?? REPO_CACHE_REF_TTL_MS;
     this.now = options.now ?? (() => Date.now());
     this.forceMemory = options.forceMemory ?? false;
+  }
+
+  private ttlFor(record: CacheRecord): number {
+    return record.kind === "ref" ? this.refTtlMs : this.branchTtlMs;
   }
 
   private backend(): Promise<CacheBackend> {
@@ -191,7 +202,7 @@ export class RepoCache {
       this.misses += 1;
       return undefined;
     }
-    if (isExpired(record, this.now(), this.branchTtlMs)) {
+    if (isExpired(record, this.now(), this.ttlFor(record))) {
       await backend.delete(key);
       this.misses += 1;
       return undefined;
@@ -222,7 +233,7 @@ export class RepoCache {
       size,
       lastAccess: now,
       createdAt: now,
-      immutable: isCommitSha(input.ref),
+      immutable: input.kind !== "ref" && isCommitSha(input.ref),
     });
   }
 

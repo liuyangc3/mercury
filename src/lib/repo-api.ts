@@ -2,6 +2,7 @@ import { MAX_REPO_FILE_BYTES } from "../shared/defaults";
 import type { RepoContext, Settings, SessionFetchResult } from "../shared/types";
 import { patForHost } from "../shared/storage";
 import { isCommitSha, normalizeHost, parseRepoSpec } from "./repo-context";
+import { refCacheKey, type RepoCache } from "./repo-cache";
 
 export type RepoApiErrorCode =
   | "unauthorized"
@@ -56,6 +57,7 @@ export interface RepoApiDeps {
   fetchImpl?: typeof fetch;
   sessionFetch?: (url: string, accept?: string) => Promise<SessionFetchResult>;
   settings: Settings;
+  cache?: RepoCache;
 }
 
 interface HttpResult {
@@ -133,11 +135,13 @@ export class RepoApi {
   private readonly fetchImpl: typeof fetch;
   private readonly sessionFetch?: RepoApiDeps["sessionFetch"];
   private readonly settings: Settings;
+  private readonly cache?: RepoCache;
 
   constructor(deps: RepoApiDeps) {
     this.fetchImpl = deps.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
     this.sessionFetch = deps.sessionFetch;
     this.settings = deps.settings;
+    this.cache = deps.cache;
   }
 
   patFor(host: string): string {
@@ -250,24 +254,45 @@ export class RepoApi {
   }
 
   private async resolveSha(host: string, owner: string, repo: string, ref: string): Promise<string> {
+    const cacheKey = refCacheKey(host, owner, repo, ref);
+    const cached = await this.cache?.get(cacheKey);
+    if (cached && isCommitSha(cached) && cached.length === 40) return cached;
+
+    let sha: string | undefined;
     try {
       const result = await this.requestJson<{ sha?: string }>(
         `${githubApiBase(host)}/repos/${owner}/${repo}/commits/${encodeURIComponent(ref)}`,
         host,
       );
-      if (result.sha) return result.sha;
+      if (result.sha) sha = result.sha;
     } catch (error) {
       if (this.patFor(host)) throw error;
     }
 
-    const html = await this.sessionGet(
-      `${githubWebOrigin(host)}/${owner}/${repo}/commits/${encodeURIComponent(ref)}`,
-      "text/html",
-    );
-    const match = html.body.match(new RegExp(`/${owner}/${repo}/commit/([0-9a-f]{40})`, "i"));
-    if (match?.[1]) return match[1];
-    if (isCommitSha(ref)) return ref;
-    throw new RepoApiError("not_found", `Could not resolve ref "${ref}" to a commit SHA.`);
+    if (!sha) {
+      const html = await this.sessionGet(
+        `${githubWebOrigin(host)}/${owner}/${repo}/commits/${encodeURIComponent(ref)}`,
+        "text/html",
+      );
+      const match = html.body.match(new RegExp(`/${owner}/${repo}/commit/([0-9a-f]{40})`, "i"));
+      if (match?.[1]) sha = match[1];
+      else if (isCommitSha(ref)) sha = ref;
+    }
+
+    if (!sha) {
+      throw new RepoApiError("not_found", `Could not resolve ref "${ref}" to a commit SHA.`);
+    }
+
+    await this.cache?.set({
+      key: cacheKey,
+      kind: "ref",
+      host,
+      owner,
+      repo,
+      ref,
+      payload: sha,
+    });
+    return sha;
   }
 
   private async getTreeViaRest(host: string, owner: string, repo: string, ref: string, pat?: string): Promise<TreeEntry[]> {

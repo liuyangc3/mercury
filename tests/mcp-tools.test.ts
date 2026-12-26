@@ -48,6 +48,7 @@ function createWorkspace() {
   const api = new RepoApi({
     settings: { ...DEFAULT_SETTINGS, githubPat: "ghp_test" },
     fetchImpl,
+    cache,
   });
   const workspace = new McpWorkspace({
     api,
@@ -134,6 +135,95 @@ describe("MCP tool layer", () => {
     expect(globbed.content[0]?.text).toContain("src/a.ts");
     expect(globbed.content[0]?.text).toContain("src/new.ts");
     expect(globbed.content[0]?.text).not.toContain("README.md");
+  });
+
+  it("reuses a cached branch SHA across reviews and refetches after TTL or clear", async () => {
+    let now = 10_000;
+    const files: Record<string, string> = {
+      "src/a.ts": "export const answer = 41;\n",
+    };
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/commits/")) return jsonResponse({ sha: SHA });
+      if (url.includes("/git/trees/")) {
+        return jsonResponse({
+          tree: Object.keys(files).map((path) => ({ path, type: "blob", size: files[path]!.length })),
+        });
+      }
+      const contentMatch = url.match(/\/contents\/([^?]+)/);
+      if (contentMatch) {
+        const path = decodeURIComponent(contentMatch[1]!);
+        const content = files[path];
+        if (content === undefined) return jsonResponse({ message: "Not Found" }, 404);
+        return jsonResponse({
+          type: "file",
+          encoding: "base64",
+          content: btoa(content),
+          size: content.length,
+        });
+      }
+      return jsonResponse({ message: `unhandled ${url}` }, 500);
+    }) as unknown as typeof fetch;
+
+    const cache = new RepoCache({ forceMemory: true, refTtlMs: 60, now: () => now });
+    const settings = { ...DEFAULT_SETTINGS, githubPat: "ghp_test" };
+    const context = { host: "github.com", owner: "acme", repo: "app", ref: "main" };
+
+    const first = new McpWorkspace({
+      api: new RepoApi({ settings, fetchImpl, cache }),
+      cache,
+      overlay: new VirtualOverlay(),
+      context,
+    });
+    const firstRead = await first.callTool("read", { path: "src/a.ts" });
+    const firstGlob = await first.callTool("glob", { pattern: "src/**/*.ts" });
+    expect(firstRead.isError).toBeFalsy();
+    expect(firstGlob.isError).toBeFalsy();
+    const callsAfterFirst = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
+    expect(callsAfterFirst).toBeGreaterThan(0);
+
+    const second = new McpWorkspace({
+      api: new RepoApi({ settings, fetchImpl, cache }),
+      cache,
+      overlay: new VirtualOverlay(),
+      context,
+    });
+    const secondRead = await second.callTool("read", { path: "src/a.ts" });
+    const secondGlob = await second.callTool("glob", { pattern: "src/**/*.ts" });
+    expect(secondRead.content[0]?.text).toContain("answer = 41");
+    expect(secondGlob.content[0]?.text).toContain("src/a.ts");
+    expect((fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsAfterFirst);
+
+    now = 10_070;
+    const third = new McpWorkspace({
+      api: new RepoApi({ settings, fetchImpl, cache }),
+      cache,
+      overlay: new VirtualOverlay(),
+      context,
+    });
+    await third.callTool("read", { path: "src/a.ts" });
+    await third.callTool("glob", { pattern: "src/**/*.ts" });
+    const callsAfterExpiry = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
+    expect(callsAfterExpiry).toBeGreaterThan(callsAfterFirst);
+    expect(
+      (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls
+        .slice(callsAfterFirst)
+        .some((call) => String(call[0]).includes("/commits/")),
+    ).toBe(true);
+
+    await cache.clear();
+    const fourth = new McpWorkspace({
+      api: new RepoApi({ settings, fetchImpl, cache }),
+      cache,
+      overlay: new VirtualOverlay(),
+      context,
+    });
+    await fourth.callTool("read", { path: "src/a.ts" });
+    await fourth.callTool("glob", { pattern: "src/**/*.ts" });
+    const clearedCalls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls.slice(callsAfterExpiry);
+    expect(clearedCalls.some((call) => String(call[0]).includes("/commits/"))).toBe(true);
+    expect(clearedCalls.some((call) => String(call[0]).includes("/git/trees/"))).toBe(true);
+    expect(clearedCalls.some((call) => String(call[0]).includes("/contents/"))).toBe(true);
   });
 
   it("searches with rg filters, context, and match budgets", async () => {
