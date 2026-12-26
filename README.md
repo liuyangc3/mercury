@@ -128,6 +128,10 @@ Each card shows a severity tag, an explanation, and a concrete suggestion. On di
 
 GitHub’s Turbo navigation is handled, so moving between files or pull requests does not require a full reload.
 
+## Chat
+
+Open **Chat** from the popup, or the **Chat** button on the Mercury AI toolbar. Mercury opens a Chrome side panel, with **Open in full tab** when you want a wider thread sidebar. Chat can answer questions about the bound repository and propose local virtual edits with the same `read`, `glob`, `rg`, and `write` tools used during review. Threads, messages, and virtual patches are stored in IndexedDB. Slash commands: `/new`, `/clear`, `/context`, and `/patch`.
+
 ## Development
 
 ```sh

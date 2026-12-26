@@ -35,6 +35,7 @@ export interface ProviderRequestOptions {
   jsonMode?: boolean;
   tools?: unknown[];
   rawMessages?: unknown[];
+  maxTokens?: number;
 }
 
 export function buildOpenAIRequest(
@@ -84,7 +85,7 @@ export function buildAnthropicRequest(
   const url = base.endsWith("/v1") ? `${base}/messages` : `${base}/v1/messages`;
   const body: Record<string, unknown> = {
     model: settings.model,
-    max_tokens: 2048,
+    max_tokens: options.maxTokens ?? 2048,
     temperature: 0.2,
     system,
     messages: converted,

@@ -22,7 +22,10 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "permissions": ["storage", "scripting", "activeTab"],
+  "permissions": ["storage", "scripting", "activeTab", "sidePanel"],
+  "side_panel": {
+    "default_path": "chat.html"
+  },
   "host_permissions": ["https://github.com/*", "https://api.github.com/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "content_scripts": [

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mercury AI Chat</title>
+    <link rel="stylesheet" href="/src/chat/chat.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <aside id="sidebar" class="sidebar" hidden>
+        <div class="sidebar-head">
+          <strong>Threads</strong>
+          <button id="sidebar-new" type="button">New thread</button>
+        </div>
+        <div id="thread-list" class="thread-list"></div>
+      </aside>
+      <div class="main">
+        <header class="chat-header">
+          <button id="toggle-sidebar" class="icon-btn" type="button" title="Threads" hidden>☰</button>
+          <span class="brand-pill">Mercury AI</span>
+          <button id="context-badge" class="context-badge" type="button" title="Repository context">No repo</button>
+          <button id="model-pill" class="model-pill" type="button" title="Active model">Model</button>
+          <select id="thread-picker" class="thread-picker" aria-label="Thread"></select>
+          <button id="new-thread" class="icon-btn" type="button" title="New thread">+</button>
+          <button id="open-tab" class="icon-btn open-tab" type="button" title="Open in full tab">↗</button>
+        </header>
+        <div id="context-menu" class="menu" hidden>
+          <button type="button" data-context-action="refresh">Refresh from current tab</button>
+          <button type="button" data-context-action="switch">Switch to current tab</button>
+          <button type="button" data-context-action="detach">Detach context</button>
+        </div>
+        <section id="transcript" class="transcript" aria-live="polite"></section>
+        <div id="slash-picker" class="slash-picker" hidden></div>
+        <form id="composer" class="composer">
+          <button id="tools-toggle" class="tools-chip" type="button" aria-pressed="true">MCP tools</button>
+          <textarea id="composer-input" rows="1" placeholder="Ask about this codebase or describe an edit…" dir="auto"></textarea>
+          <button id="send" class="send-btn" type="submit">Send</button>
+        </form>
+      </div>
+    </div>
+    <script type="module" src="/src/chat/chat.ts"></script>
+  </body>
+</html>

@@ -108,6 +108,63 @@ export interface ProviderErrorInfo {
   status?: number;
 }
 
+export type ChatRole = "user" | "assistant" | "system";
+
+export type ChatActivityStatus = "running" | "done" | "error";
+
+export interface ChatToolActivity {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+  status: ChatActivityStatus;
+  summary: string;
+  output?: string;
+}
+
+export interface ChatPatchCard {
+  path: string;
+  added: number;
+  removed: number;
+  patch: string;
+  suggestion?: string;
+  deleted?: boolean;
+}
+
+export interface ChatMessageRecord {
+  id: string;
+  role: ChatRole;
+  content: string;
+  createdAt: number;
+  activities?: ChatToolActivity[];
+  patches?: ChatPatchCard[];
+  error?: boolean;
+}
+
+export interface ChatThread {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  context: RepoContext | null;
+  messages: ChatMessageRecord[];
+  overlay: Record<string, Record<string, { original: string | null; content: string; deleted: boolean }>>;
+  toolsEnabled: boolean;
+}
+
+export interface ChatThreadSummary {
+  id: string;
+  title: string;
+  updatedAt: number;
+  context: RepoContext | null;
+}
+
+export type ChatEvent =
+  | { type: "CHAT_EVENT"; kind: "activity"; threadId: string; activity: ChatToolActivity }
+  | { type: "CHAT_EVENT"; kind: "assistant_delta"; threadId: string; text: string }
+  | { type: "CHAT_EVENT"; kind: "turn_done"; threadId: string; thread: ChatThread }
+  | { type: "CHAT_EVENT"; kind: "turn_error"; threadId: string; message: string }
+  | { type: "CHAT_EVENT"; kind: "turn_aborted"; threadId: string; thread: ChatThread };
+
 export type RuntimeMessage =
   | { type: "REVIEW"; payload: ReviewRequest }
   | { type: "TEST_CONNECTION" }
@@ -119,7 +176,21 @@ export type RuntimeMessage =
   | { type: "CLEAR_REPO_CACHE" }
   | { type: "GET_VIRTUAL_PATCH"; payload?: { host?: string; owner?: string; repo?: string; ref?: string } }
   | { type: "CLEAR_VIRTUAL_PATCH"; payload?: { host?: string; owner?: string; repo?: string; ref?: string } }
-  | { type: "GITHUB_SESSION_FETCH"; url: string; accept?: string };
+  | { type: "GITHUB_SESSION_FETCH"; url: string; accept?: string }
+  | { type: "OPEN_CHAT"; payload?: { context?: RepoContext | null; threadId?: string; preferTab?: boolean } }
+  | { type: "CHAT_BOOTSTRAP"; payload?: { threadId?: string } }
+  | { type: "CHAT_LIST_THREADS" }
+  | { type: "CHAT_CREATE_THREAD"; payload?: { context?: RepoContext | null } }
+  | { type: "CHAT_SWITCH_THREAD"; payload: { threadId: string } }
+  | { type: "CHAT_DELETE_THREAD"; payload: { threadId: string } }
+  | { type: "CHAT_SEND"; payload: { threadId: string; text: string; toolsEnabled?: boolean } }
+  | { type: "CHAT_STOP"; payload: { threadId: string } }
+  | { type: "CHAT_SET_CONTEXT"; payload: { threadId: string; context: RepoContext | null } }
+  | { type: "CHAT_DETECT_CONTEXT" }
+  | { type: "CHAT_SET_TOOLS"; payload: { threadId: string; toolsEnabled: boolean } }
+  | { type: "CHAT_CLEAR_PATCH"; payload: { threadId: string; path?: string } }
+  | { type: "CHAT_GET_PATCH"; payload: { threadId: string } }
+  | { type: "CHAT_EVENT"; kind: string };
 
 export interface RuntimeResponse<T = unknown> {
   ok: boolean;
