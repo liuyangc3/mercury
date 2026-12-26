@@ -1,0 +1,137 @@
+name: Build and Release Chrome Extension
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Read version
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./manifest.json').version")"
+          if [ -z "${VERSION}" ]; then
+            echo "manifest.json has no version" >&2
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "Extension version: ${VERSION}"
+
+      - name: Prepare signing key
+        env:
+          CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY_FILE=/tmp/mercury.pem
+          rm -f "${KEY_FILE}"
+          if [ -n "${CRX_PRIVATE_KEY:-}" ]; then
+            printf '%s\n' "${CRX_PRIVATE_KEY}" > "${KEY_FILE}"
+            if ! grep -q -- '-----BEGIN' "${KEY_FILE}"; then
+              # Secret is base64-encoded PEM (possibly wrapped across lines).
+              printf '%s' "${CRX_PRIVATE_KEY}" | tr -d '[:space:]' | base64 --decode > "${KEY_FILE}" 2>/dev/null || true
+            fi
+            if ! grep -q -- '-----BEGIN .*PRIVATE KEY-----' "${KEY_FILE}"; then
+              echo "CRX_PRIVATE_KEY is set but is not a PEM private key or a base64-encoded PEM private key." >&2
+              exit 1
+            fi
+            openssl pkey -in "${KEY_FILE}" -noout
+            echo "Using CRX_PRIVATE_KEY from repository secrets."
+          else
+            openssl genrsa 2048 > "${KEY_FILE}" 2>/dev/null
+            echo "CRX_PRIVATE_KEY is not set; generated an ephemeral RSA key. The extension ID may change between builds."
+          fi
+
+      - name: Package CRX and ZIP
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          set -euo pipefail
+          test -f dist/manifest.json
+          # crx3 1.1.3 supports Node 20. crx3 2.x declares Node >= 22.
+          npx --yes crx3@1.1.3 -p /tmp/mercury.pem -o "mercury-v${VERSION}.crx" dist
+          (cd dist && zip -r "../mercury-v${VERSION}-unpacked.zip" .)
+
+          node -e '
+            const fs = require("fs");
+            const file = process.argv[1];
+            const buf = fs.readFileSync(file);
+            if (buf.length === 0) {
+              console.error(file + " is empty");
+              process.exit(1);
+            }
+            const magic = buf.subarray(0, 4).toString("ascii");
+            const version = buf.readUInt32LE(4);
+            if (magic !== "Cr24" || version !== 3) {
+              console.error(file + " is not a CRX3 file (magic=" + magic + ", version=" + version + ")");
+              process.exit(1);
+            }
+            console.log(file + ": " + buf.length + " bytes, magic " + magic + ", CRX version " + version);
+          ' "mercury-v${VERSION}.crx"
+
+          unzip -Z1 "mercury-v${VERSION}-unpacked.zip" | grep -qx 'manifest.json'
+          echo "mercury-v${VERSION}-unpacked.zip contains manifest.json at its root"
+          ls -l "mercury-v${VERSION}.crx" "mercury-v${VERSION}-unpacked.zip"
+
+      - name: Clean up signing key
+        if: always()
+        run: rm -f /tmp/mercury.pem
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}-b${GITHUB_RUN_NUMBER}"
+          TITLE="Mercury v${VERSION} (build ${GITHUB_RUN_NUMBER})"
+          cat > /tmp/mercury-release-notes.md <<EOF
+          Built from \`${GITHUB_SHA}\` on \`${GITHUB_REF_NAME}\`.
+
+          ## Install
+
+          **\`mercury-v${VERSION}.crx\`**
+          1. Download the \`.crx\` file.
+          2. Open \`chrome://extensions\` and turn on **Developer mode**.
+          3. Drag the \`.crx\` file onto that page.
+          Drag-and-drop install works in Chrome on macOS and Linux. On Windows, Chrome may block a \`.crx\` that was not installed from the Chrome Web Store; use the zip instead.
+
+          **\`mercury-v${VERSION}-unpacked.zip\`**
+          1. Download and unzip the archive. \`manifest.json\` is at the root of the unzipped folder.
+          2. Open \`chrome://extensions\` and turn on **Developer mode**.
+          3. Click **Load unpacked** and select the unzipped folder.
+          EOF
+          gh release create "${TAG}" \
+            "mercury-v${VERSION}.crx" \
+            "mercury-v${VERSION}-unpacked.zip" \
+            --title "${TITLE}" \
+            --notes-file /tmp/mercury-release-notes.md \
+            --target "${GITHUB_SHA}"
