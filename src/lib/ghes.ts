@@ -60,10 +60,20 @@ export function ghesScriptId(host: string): string {
   return `nit-ai-ghes-${normalizeGhesHost(host).replace(/[^a-z0-9]+/g, "-")}`;
 }
 
+function hostWithoutPort(host: string): string {
+  return host.replace(/:\d{1,5}$/, "");
+}
+
 export function isGithubHost(hostname: string, ghesHosts: string[] = []): boolean {
   const host = hostname.trim().toLowerCase();
-  if (host === "github.com" || host === "www.github.com") return true;
-  return ghesHosts.map((item) => item.toLowerCase()).includes(host);
+  const bare = hostWithoutPort(host);
+  if (bare === "github.com" || bare === "www.github.com") return true;
+  return ghesHosts.some((item) => {
+    const stored = item.trim().toLowerCase();
+    if (!stored) return false;
+    if (stored.includes(":")) return stored === host;
+    return stored === host || stored === bare;
+  });
 }
 
 export function parseGithubLocation(url: string): {

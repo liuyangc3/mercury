@@ -2,11 +2,16 @@ import { isGithubHost } from "../lib/ghes";
 import { normalizeHost } from "../lib/repo-context";
 import type { SessionFetchResult } from "../shared/types";
 
-function allowedSessionUrl(url: string, ghesHosts: string[]): boolean {
+export function allowedSessionUrl(url: string, ghesHosts: string[]): boolean {
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
-    return isGithubHost(parsed.hostname, ghesHosts) || parsed.hostname === "api.github.com" || parsed.hostname === "raw.githubusercontent.com";
+    return (
+      isGithubHost(parsed.host, ghesHosts) ||
+      isGithubHost(parsed.hostname, ghesHosts) ||
+      parsed.hostname === "api.github.com" ||
+      parsed.hostname === "raw.githubusercontent.com"
+    );
   } catch {
     return false;
   }

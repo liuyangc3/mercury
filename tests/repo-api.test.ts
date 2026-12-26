@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   classifyRepoHttpError,
   githubApiBase,
@@ -65,6 +65,34 @@ describe("repository context and GitHub API helpers", () => {
 });
 
 describe("hybrid GitHub repository API", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("calls globalThis.fetch without binding this to the RepoApi instance", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchStub = function (this: unknown, input: RequestInfo | URL) {
+      if (this !== globalThis && this !== undefined) {
+        throw new TypeError("Illegal invocation");
+      }
+      const url = String(input);
+      if (url.includes("/commits/main")) {
+        return Promise.resolve(jsonResponse({ sha: "a".repeat(40) }));
+      }
+      return Promise.resolve(jsonResponse({ message: "missing" }, 404));
+    } as typeof fetch;
+
+    vi.stubGlobal("fetch", fetchStub);
+    try {
+      const api = new RepoApi({ settings: settings({ githubPat: "ghp_test" }) });
+      const resolved = await api.resolveRepo({ host: "github.com", owner: "acme", repo: "app", ref: "main" });
+      expect(resolved.sha).toBe("a".repeat(40));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("uses a PAT against the REST tree and contents endpoints", async () => {
     const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);

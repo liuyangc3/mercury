@@ -135,7 +135,7 @@ export class RepoApi {
   private readonly settings: Settings;
 
   constructor(deps: RepoApiDeps) {
-    this.fetchImpl = deps.fetchImpl ?? fetch;
+    this.fetchImpl = deps.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
     this.sessionFetch = deps.sessionFetch;
     this.settings = deps.settings;
   }
