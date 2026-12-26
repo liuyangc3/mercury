@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "npm run icons && vite build && vite build --mode content",
-    "package": "npm run build && mkdir -p /opt/cursor/artifacts && cd dist && zip -r /opt/cursor/artifacts/nit-ai-chrome-extension.zip ."
+    "package": "npm run build && mkdir -p /opt/cursor/artifacts && cd dist && zip -r /opt/cursor/artifacts/mercury-ai-chrome-extension.zip ."
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",

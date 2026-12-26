@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Nit AI",
+  "name": "Mercury AI",
   "version": "1.0.0",
   "description": "Inline AI code review suggestions on GitHub and GitHub Enterprise Server.",
   "icons": {
@@ -10,7 +10,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Nit AI",
+    "default_title": "Mercury AI",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
