@@ -7,8 +7,14 @@ function languageInstruction(settings: Settings): string {
   return "Write findings in the language of nearby comments when that is obvious; otherwise use English.";
 }
 
-export function buildReviewMessages(request: ReviewRequest, settings: Settings, truncated: boolean): ChatMessage[] {
+export function buildReviewMessages(
+  request: ReviewRequest,
+  settings: Settings,
+  truncated: boolean,
+  options: { toolsEnabled?: boolean } = {},
+): ChatMessage[] {
   const custom = settings.customInstructions.trim();
+  const context = request.repoContext;
   const system = [
     "You are Mercury, a careful senior code reviewer.",
     "Return ONLY a JSON object with this shape:",
@@ -19,6 +25,12 @@ export function buildReviewMessages(request: ReviewRequest, settings: Settings, 
     "- Keep at most 8 findings, most severe first.",
     "- Prefer bugs, security, and performance over style nits.",
     "- suggestedCode, when present, must be a drop-in replacement for the cited lines.",
+    options.toolsEnabled
+      ? "- You may call read, glob, rg, and write to inspect related files. write only creates a local virtual patch and never changes GitHub."
+      : "",
+    options.toolsEnabled
+      ? "- After using tools, still return the JSON findings object as your final answer."
+      : "",
     languageInstruction(settings),
     custom ? `Additional reviewer instructions:\n${custom}` : "",
   ]
@@ -31,6 +43,14 @@ export function buildReviewMessages(request: ReviewRequest, settings: Settings, 
     `Path: ${request.path}`,
     request.language ? `Language: ${request.language}` : "",
     `Mode: ${request.mode}`,
+    context ? `Repository: ${context.owner}/${context.repo}` : "",
+    context?.host ? `Host: ${context.host}` : "",
+    context?.ref ? `Ref: ${context.ref}` : "",
+    context?.sha ? `SHA: ${context.sha}` : "",
+    context?.pullNumber ? `Pull request: #${context.pullNumber}` : "",
+    context?.headSha ? `PR head SHA: ${context.headSha}` : "",
+    context?.baseSha ? `PR base SHA: ${context.baseSha}` : "",
+    options.toolsEnabled ? "Cross-file context is available through tools. Use owner/repo@ref in repo to inspect another repository." : "",
     range,
     truncated ? "Note: the file or diff was truncated to the configured size limit." : "",
     "",

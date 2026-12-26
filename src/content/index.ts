@@ -1,5 +1,6 @@
 import { findBlobCodeViewControl, isMarkdownPreviewVisible } from "../lib/blob-view";
 import { parseGithubLocation } from "../lib/ghes";
+import { resolveRepoContextFromUrl } from "../lib/repo-context";
 import {
   findFileContainers,
   findLineElement,
@@ -14,7 +15,8 @@ import {
 } from "../lib/selection";
 import type { Finding } from "../shared/types";
 import { clearAnnotations, findingAlreadyMounted, refreshAnnotationThemes, renderFinding, type RenderedFinding } from "./annotations";
-import { getSettings, reviewFile, sendMessage } from "./runtime";
+import { getSettings, getVirtualPatch, reviewFile, sendMessage, sessionFetch } from "./runtime";
+import type { RepoContext, VirtualPatchExport } from "../shared/types";
 import { applyPageTheme, observeThemeChanges } from "./theme";
 
 const TOOLBAR_ID = "nit-ai-toolbar";
@@ -26,6 +28,11 @@ let analyzing = false;
 let lastUrl = location.href;
 let scanTimer: number | undefined;
 let autoAnalyzedUrl = "";
+let latestPatch: VirtualPatchExport | null = null;
+
+function currentRepoContext(): RepoContext | undefined {
+  return resolveRepoContextFromUrl(location.href, document) ?? undefined;
+}
 
 function isReviewPage(): boolean {
   const info = parseGithubLocation(location.href);
@@ -63,6 +70,9 @@ function ensureToolbar(): void {
         <button class="nit-ai-btn" data-action="page" type="button">Analyze visible</button>
         <button class="nit-ai-btn" data-action="selection" type="button">Analyze selection</button>
         <button class="nit-ai-btn" data-action="clear" type="button">Clear</button>
+        <button class="nit-ai-btn" data-action="copy-patch" type="button" hidden>Copy patch</button>
+        <button class="nit-ai-btn" data-action="export-patch" type="button" hidden>Export .patch</button>
+        <button class="nit-ai-btn" data-action="copy-suggestion" type="button" hidden>Copy suggestion</button>
       </div>
       <label class="nit-ai-toggle">
         <input type="checkbox" data-action="auto" />
@@ -76,6 +86,9 @@ function ensureToolbar(): void {
       if (action === "page") void analyzeFiles(visibleFiles());
       if (action === "selection") void analyzeSelection();
       if (action === "clear") resetFindings();
+      if (action === "copy-patch") void copyLatestPatch();
+      if (action === "export-patch") exportLatestPatch();
+      if (action === "copy-suggestion") void copyLatestSuggestion();
     });
     toolbar.querySelector<HTMLInputElement>("[data-action='auto']")?.addEventListener("change", async (event) => {
       const checked = (event.target as HTMLInputElement).checked;
@@ -115,6 +128,64 @@ function injectFileButtons(): void {
     });
     header.appendChild(button);
   }
+}
+
+function setPatchButtons(visible: boolean): void {
+  document.querySelectorAll<HTMLButtonElement>(`#${TOOLBAR_ID} [data-action='copy-patch'], #${TOOLBAR_ID} [data-action='export-patch'], #${TOOLBAR_ID} [data-action='copy-suggestion']`).forEach((button) => {
+    button.hidden = !visible;
+  });
+}
+
+async function refreshPatch(): Promise<void> {
+  const context = currentRepoContext();
+  if (!context) {
+    latestPatch = null;
+    setPatchButtons(false);
+    return;
+  }
+  latestPatch = await getVirtualPatch({
+    host: context.host,
+    owner: context.owner,
+    repo: context.repo,
+    ref: context.sha || context.ref,
+  });
+  setPatchButtons(Boolean(latestPatch?.patch));
+}
+
+async function copyLatestPatch(): Promise<void> {
+  await refreshPatch();
+  if (!latestPatch?.patch) {
+    setStatus("No virtual patch yet");
+    return;
+  }
+  await navigator.clipboard.writeText(latestPatch.patch);
+  setStatus("Copied virtual patch");
+}
+
+async function copyLatestSuggestion(): Promise<void> {
+  await refreshPatch();
+  const markdown = latestPatch?.suggestions[0]?.markdown;
+  if (!markdown) {
+    setStatus("No GitHub suggestion yet");
+    return;
+  }
+  await navigator.clipboard.writeText(markdown);
+  setStatus("Copied GitHub suggestion");
+}
+
+function exportLatestPatch(): void {
+  if (!latestPatch?.patch) {
+    setStatus("No virtual patch yet");
+    return;
+  }
+  const blob = new Blob([latestPatch.patch], { type: "text/x-patch" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${latestPatch.repo}-${latestPatch.ref}.patch`;
+  link.click();
+  URL.revokeObjectURL(url);
+  setStatus("Exported virtual patch");
 }
 
 function resetFindings(): void {
@@ -177,10 +248,13 @@ async function analyzeFiles(files: FileView[]): Promise<void> {
         language: languageFromPath(file.path),
         mode: file.kind === "diff" ? "diff" : "file",
         content: `File: ${file.path}\n${content}`,
+        repoContext: currentRepoContext(),
       });
       showFindings(file, result.findings);
+      if (result.patch?.patch) latestPatch = result.patch;
       done += 1;
     }
+    await refreshPatch();
     rendered[0]?.host.scrollIntoView({ block: "center", behavior: "smooth" });
     setStatus(rendered.length ? `${rendered.length} findings` : "No findings");
   } catch (error) {
@@ -208,8 +282,11 @@ async function analyzeSelection(): Promise<void> {
       content: `File: ${range.file.path}\n${content}`,
       startLine: range.startLine,
       endLine: range.endLine,
+      repoContext: currentRepoContext(),
     });
     showFindings(range.file, result.findings);
+    if (result.patch?.patch) latestPatch = result.patch;
+    await refreshPatch();
     rendered[0]?.host.scrollIntoView({ block: "center", behavior: "smooth" });
     setStatus(result.findings.length ? `${result.findings.length} findings` : "No findings");
   } catch (error) {
@@ -339,10 +416,15 @@ function boot(): void {
     const target = event.target as HTMLElement | null;
     if (!target?.closest("#nit-ai-selection-bar")) hideSelectionBar();
   });
-  chrome.runtime.onMessage.addListener((message: { type?: string }) => {
+  chrome.runtime.onMessage.addListener((message: { type?: string; url?: string; accept?: string }, _sender, sendResponse) => {
     if (message?.type === "ANALYZE_PAGE") {
       void analyzeFiles(visibleFiles());
     }
+    if (message?.type === "GITHUB_SESSION_FETCH" && message.url) {
+      void sessionFetch(message.url, message.accept).then((result) => sendResponse(result));
+      return true;
+    }
+    return undefined;
   });
 }
 

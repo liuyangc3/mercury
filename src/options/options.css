@@ -57,3 +57,4 @@ li { display: flex; justify-content: space-between; align-items: center; }
 .message { min-height: 1.4em; }
 .message.error { color: #cf222e; }
 .message.ok { color: #1a7f37; }
+.pat-row { display: grid; gap: 4px; }

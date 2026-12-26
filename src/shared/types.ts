@@ -16,6 +16,48 @@ export interface Settings {
   maxChars: number;
   autoAnalyze: boolean;
   ghesHosts: string[];
+  githubPat: string;
+  githubPats: Record<string, string>;
+  mcpContextEnabled: boolean;
+}
+
+export interface RepoContext {
+  host: string;
+  owner: string;
+  repo: string;
+  ref?: string;
+  sha?: string;
+  pullNumber?: string;
+  headSha?: string;
+  baseSha?: string;
+  path?: string;
+  pageUrl?: string;
+}
+
+export interface VirtualPatchFile {
+  path: string;
+  original: string | null;
+  content: string;
+  deleted: boolean;
+}
+
+export interface VirtualPatchExport {
+  host: string;
+  owner: string;
+  repo: string;
+  ref: string;
+  patch: string;
+  files: VirtualPatchFile[];
+  suggestions: Array<{ path: string; markdown: string }>;
+}
+
+export interface CacheStats {
+  backend: "indexeddb" | "memory";
+  entries: number;
+  bytes: number;
+  budgetBytes: number;
+  hits: number;
+  misses: number;
 }
 
 export interface Finding {
@@ -39,12 +81,16 @@ export interface ReviewRequest {
   content: string;
   startLine?: number;
   endLine?: number;
+  repoContext?: RepoContext;
 }
 
 export interface ReviewResult {
   findings: Finding[];
   truncated: boolean;
   raw?: string;
+  usedTools?: boolean;
+  toolCalls?: number;
+  patch?: VirtualPatchExport | null;
 }
 
 export interface ProviderErrorInfo {
@@ -68,10 +114,23 @@ export type RuntimeMessage =
   | { type: "GET_SETTINGS" }
   | { type: "SAVE_SETTINGS"; payload: Partial<Settings> }
   | { type: "REGISTER_GHES"; hosts: string[] }
-  | { type: "ANALYZE_ACTIVE_TAB" };
+  | { type: "ANALYZE_ACTIVE_TAB" }
+  | { type: "GET_CACHE_STATS" }
+  | { type: "CLEAR_REPO_CACHE" }
+  | { type: "GET_VIRTUAL_PATCH"; payload?: { host?: string; owner?: string; repo?: string; ref?: string } }
+  | { type: "CLEAR_VIRTUAL_PATCH"; payload?: { host?: string; owner?: string; repo?: string; ref?: string } }
+  | { type: "GITHUB_SESSION_FETCH"; url: string; accept?: string };
 
 export interface RuntimeResponse<T = unknown> {
   ok: boolean;
   data?: T;
   error?: ProviderErrorInfo | { code: string; message: string };
+}
+
+export interface SessionFetchResult {
+  ok: boolean;
+  status: number;
+  body: string;
+  contentType?: string;
+  error?: string;
 }

@@ -1,11 +1,14 @@
 import { ghesOriginPatterns, normalizeGhesHost } from "../lib/ghes";
 import { originPatternFromBaseUrl } from "../lib/providers";
 import { PROVIDER_PRESETS } from "../shared/defaults";
-import type { ProviderId, RuntimeResponse, Settings } from "../shared/types";
+import type { CacheStats, ProviderId, RuntimeResponse, Settings } from "../shared/types";
 
 const providerEl = document.querySelector<HTMLSelectElement>("#provider")!;
 const modelEl = document.querySelector<HTMLInputElement>("#model")!;
 const apiKeyEl = document.querySelector<HTMLInputElement>("#api-key")!;
+const githubPatEl = document.querySelector<HTMLInputElement>("#github-pat")!;
+const mcpContextEl = document.querySelector<HTMLInputElement>("#mcp-context")!;
+const cacheStatsEl = document.querySelector("#cache-stats")!;
 const statusEl = document.querySelector("#status")!;
 const messageEl = document.querySelector("#message")!;
 const ghesHostEl = document.querySelector<HTMLInputElement>("#ghes-host")!;
@@ -20,6 +23,22 @@ function setMessage(text: string, kind: "ok" | "error" | "" = ""): void {
 
 async function send<T>(message: unknown): Promise<RuntimeResponse<T>> {
   return chrome.runtime.sendMessage(message) as Promise<RuntimeResponse<T>>;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function refreshCacheStats(): Promise<void> {
+  const response = await send<CacheStats>({ type: "GET_CACHE_STATS" });
+  if (!response.ok || !response.data) {
+    cacheStatsEl.textContent = response.error?.message ?? "Could not load cache status.";
+    return;
+  }
+  const stats = response.data;
+  cacheStatsEl.textContent = `Cache: ${stats.entries} entries, ${formatBytes(stats.bytes)}`;
 }
 
 async function requestProviderAccess(baseUrl: string): Promise<void> {
@@ -62,6 +81,8 @@ function fillForm(next: Settings): void {
   providerEl.value = next.provider;
   modelEl.value = next.model;
   apiKeyEl.value = next.apiKey;
+  githubPatEl.value = next.githubPat;
+  mcpContextEl.checked = next.mcpContextEnabled;
   statusEl.textContent = next.apiKey ? `${PROVIDER_PRESETS[next.provider].label} · ${next.model}` : "Add an API key to start";
   renderHosts(next.ghesHosts);
 }
@@ -73,6 +94,7 @@ async function load(): Promise<void> {
     return;
   }
   fillForm(response.data);
+  await refreshCacheStats();
 }
 
 async function save(): Promise<Settings> {
@@ -81,6 +103,10 @@ async function save(): Promise<Settings> {
   const preset = PROVIDER_PRESETS[provider];
   const baseUrl = provider === settings.provider ? settings.baseUrl : preset.baseUrl;
   await requestProviderAccess(baseUrl);
+  if (githubPatEl.value.trim()) {
+    const granted = await chrome.permissions.request({ origins: ["https://api.github.com/*"] });
+    if (!granted) throw new Error("Permission for https://api.github.com was not granted.");
+  }
   const response = await send<Settings>({
     type: "SAVE_SETTINGS",
     payload: {
@@ -89,6 +115,8 @@ async function save(): Promise<Settings> {
       baseUrl,
       model: modelEl.value.trim() || preset.model,
       apiKey: apiKeyEl.value,
+      githubPat: githubPatEl.value,
+      mcpContextEnabled: mcpContextEl.checked,
     },
   });
   if (!response.ok || !response.data) throw new Error(response.error?.message ?? "Save failed.");
@@ -151,6 +179,16 @@ document.querySelector("#add-ghes")?.addEventListener("click", () => {
   void addHost()
     .then(() => setMessage("GitHub Enterprise host added. Reload that tab.", "ok"))
     .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Could not add host.", "error"));
+});
+
+document.querySelector("#clear-cache")?.addEventListener("click", () => {
+  void send<CacheStats>({ type: "CLEAR_REPO_CACHE" })
+    .then((response) => {
+      if (!response.ok) throw new Error(response.error?.message ?? "Could not clear cache.");
+      void refreshCacheStats();
+      setMessage("Repository cache cleared.", "ok");
+    })
+    .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Could not clear cache.", "error"));
 });
 
 document.querySelector("#open-options")?.addEventListener("click", () => {

@@ -51,3 +51,5 @@ li { display: flex; justify-content: space-between; align-items: center; gap: 8p
 .message { min-height: 1.2em; }
 .message.error { color: #cf222e; }
 .message.ok { color: #1a7f37; }
+label.check { display: flex; align-items: center; gap: 8px; }
+.hint { color: var(--muted); margin: 0; }

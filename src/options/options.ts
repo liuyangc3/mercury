@@ -1,7 +1,7 @@
 import { ghesOriginPatterns, normalizeGhesHost } from "../lib/ghes";
 import { originPatternFromBaseUrl } from "../lib/providers";
 import { PROVIDER_PRESETS } from "../shared/defaults";
-import type { ApiStyle, ProviderId, ReviewLanguage, RuntimeResponse, Settings } from "../shared/types";
+import type { ApiStyle, CacheStats, ProviderId, ReviewLanguage, RuntimeResponse, Settings } from "../shared/types";
 
 const els = {
   provider: document.querySelector<HTMLSelectElement>("#provider")!,
@@ -14,6 +14,10 @@ const els = {
   instructions: document.querySelector<HTMLTextAreaElement>("#instructions")!,
   maxChars: document.querySelector<HTMLInputElement>("#max-chars")!,
   autoAnalyze: document.querySelector<HTMLInputElement>("#auto-analyze")!,
+  mcpContext: document.querySelector<HTMLInputElement>("#mcp-context")!,
+  githubPat: document.querySelector<HTMLInputElement>("#github-pat")!,
+  ghesPatList: document.querySelector("#ghes-pat-list")!,
+  cacheStats: document.querySelector("#cache-stats")!,
   ghesHost: document.querySelector<HTMLInputElement>("#ghes-host")!,
   ghesList: document.querySelector("#ghes-list")!,
   message: document.querySelector("#message")!,
@@ -28,6 +32,53 @@ function setMessage(text: string, kind: "ok" | "error" | "" = ""): void {
 
 async function send<T>(message: unknown): Promise<RuntimeResponse<T>> {
   return chrome.runtime.sendMessage(message) as Promise<RuntimeResponse<T>>;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderCacheStats(stats: CacheStats): void {
+  els.cacheStats.textContent = `${stats.entries} entries · ${formatBytes(stats.bytes)} / ${formatBytes(stats.budgetBytes)} · ${stats.backend} · ${stats.hits} hits / ${stats.misses} misses`;
+}
+
+async function refreshCacheStats(): Promise<void> {
+  const response = await send<CacheStats>({ type: "GET_CACHE_STATS" });
+  if (!response.ok || !response.data) {
+    els.cacheStats.textContent = response.error?.message ?? "Could not load cache status.";
+    return;
+  }
+  renderCacheStats(response.data);
+}
+
+function collectGhesPats(): Record<string, string> {
+  const next = { ...(settings?.githubPats ?? {}) };
+  els.ghesPatList.querySelectorAll<HTMLInputElement>("input[data-ghes-pat]").forEach((input) => {
+    const host = input.dataset.ghesPat;
+    if (!host) return;
+    if (input.value.trim()) next[host] = input.value.trim();
+    else delete next[host];
+  });
+  return next;
+}
+
+function renderGhesPats(hosts: string[], pats: Record<string, string>): void {
+  els.ghesPatList.innerHTML = "";
+  for (const host of hosts) {
+    const label = document.createElement("label");
+    label.className = "pat-row";
+    label.textContent = `${host} personal access token`;
+    const input = document.createElement("input");
+    input.type = "password";
+    input.autocomplete = "off";
+    input.placeholder = `Optional PAT for ${host}`;
+    input.dataset.ghesPat = host;
+    input.value = pats[host] ?? "";
+    label.appendChild(input);
+    els.ghesPatList.appendChild(label);
+  }
 }
 
 function renderHosts(hosts: string[]): void {
@@ -66,7 +117,10 @@ function fill(next: Settings): void {
   els.instructions.value = next.customInstructions;
   els.maxChars.value = String(next.maxChars);
   els.autoAnalyze.checked = next.autoAnalyze;
+  els.mcpContext.checked = next.mcpContextEnabled;
+  els.githubPat.value = next.githubPat;
   renderHosts(next.ghesHosts);
+  renderGhesPats(next.ghesHosts, next.githubPats);
 }
 
 async function load(): Promise<void> {
@@ -76,12 +130,20 @@ async function load(): Promise<void> {
     return;
   }
   fill(response.data);
+  await refreshCacheStats();
+}
+
+async function ensureGithubApiAccess(pat: string): Promise<void> {
+  if (!pat.trim()) return;
+  const granted = await chrome.permissions.request({ origins: ["https://api.github.com/*"] });
+  if (!granted) throw new Error("Permission for https://api.github.com was not granted.");
 }
 
 async function save(): Promise<Settings> {
   const origin = originPatternFromBaseUrl(els.baseUrl.value.trim());
   const granted = await chrome.permissions.request({ origins: [origin] });
   if (!granted) throw new Error(`Permission for ${origin} was not granted.`);
+  await ensureGithubApiAccess(els.githubPat.value);
   const response = await send<Settings>({
     type: "SAVE_SETTINGS",
     payload: {
@@ -94,6 +156,9 @@ async function save(): Promise<Settings> {
       customInstructions: els.instructions.value,
       maxChars: Number(els.maxChars.value) || 80_000,
       autoAnalyze: els.autoAnalyze.checked,
+      mcpContextEnabled: els.mcpContext.checked,
+      githubPat: els.githubPat.value,
+      githubPats: collectGhesPats(),
     },
   });
   if (!response.ok || !response.data) throw new Error(response.error?.message ?? "Save failed.");
@@ -149,6 +214,16 @@ document.querySelector("#add-ghes")?.addEventListener("click", () => {
   void addHost()
     .then(() => setMessage("Host added. Reload GitHub Enterprise tabs.", "ok"))
     .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Could not add host.", "error"));
+});
+
+document.querySelector("#clear-cache")?.addEventListener("click", () => {
+  void send<CacheStats>({ type: "CLEAR_REPO_CACHE" })
+    .then((response) => {
+      if (!response.ok || !response.data) throw new Error(response.error?.message ?? "Could not clear cache.");
+      renderCacheStats(response.data);
+      setMessage("Repository cache cleared.", "ok");
+    })
+    .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Could not clear cache.", "error"));
 });
 
 void load();

@@ -94,7 +94,9 @@ You can also keep **Provider** on **LiteLLM / OpenAI-compatible** and point **Ba
 4. Set **Model** to a Messages API model such as `claude-3-5-sonnet-latest`.
 5. Click **Save**, allow host access, then **Test connection**.
 
-Review language (`Auto` / `中文` / `English`), extra review instructions, and the per-file size limit live on the options page.
+Review language (`Auto` / `中文` / `English`), extra review instructions, the per-file size limit, optional GitHub / GHES personal access tokens, cross-repo MCP context, and the repository cache live on the options page.
+
+By default Mercury reuses your signed-in GitHub or GHES browser session, so private repositories work without a token. Add a PAT if you want the official REST API, higher rate limits, and easier cross-repo reads. During review, Mercury can call built-in `read`, `glob`, `rg`, and virtual `write` tools. `write` never changes GitHub; it only stores a local patch you can copy, export as `.patch`, or paste as a GitHub suggestion.
 
 API keys are stored in `chrome.storage.local` on this browser profile. LLM requests run in the extension background service worker.
 
@@ -122,7 +124,7 @@ Open a pull request **Files changed** view or a repository **blob** view.
 - **Alt+]** / **Alt+[** move between findings. **Esc** dismisses the focused card.
 - Optional **Auto-analyze** reviews visible files as you navigate.
 
-Each card shows a severity tag, an explanation, and a concrete suggestion. On diffs you can copy a GitHub <code>```suggestion</code> block or prefill the inline comment box.
+Each card shows a severity tag, an explanation, and a concrete suggestion. On diffs you can copy a GitHub <code>```suggestion</code> block or prefill the inline comment box. If a review produced a virtual patch, the toolbar can copy or export that `.patch` file.
 
 GitHub’s Turbo navigation is handled, so moving between files or pull requests does not require a full reload.
 

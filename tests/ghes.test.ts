@@ -43,11 +43,25 @@ describe("GHES URL normalization", () => {
     expect(isGithubHost("example.com", ["git.company.com"])).toBe(false);
   });
 
+  it("matches port-qualified GHES hosts and rejects other hosts", () => {
+    expect(isGithubHost("127.0.0.1:37779", ["127.0.0.1:37779"])).toBe(true);
+    expect(isGithubHost("ghes.internal:8443", ["ghes.internal:8443"])).toBe(true);
+    expect(isGithubHost("127.0.0.1", ["127.0.0.1:37779"])).toBe(false);
+    expect(isGithubHost("ghes.internal:8443", ["ghes.internal"])).toBe(true);
+    expect(isGithubHost("example.com:8443", ["ghes.internal:8443"])).toBe(false);
+  });
+
   it("parses PR file and blob locations", () => {
     expect(parseGithubLocation("https://github.com/acme/app/pull/12/files").kind).toBe("pr-files");
     expect(parseGithubLocation("https://git.company.com/acme/app/blob/main/src/a.ts")).toMatchObject({
       kind: "blob",
       path: "src/a.ts",
+      ref: "main",
+    });
+    expect(parseGithubLocation("https://github.com/acme/app/tree/main/src")).toMatchObject({
+      kind: "tree",
+      ref: "main",
+      path: "src",
     });
   });
 });
