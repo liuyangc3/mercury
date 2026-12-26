@@ -26,7 +26,7 @@ async function ensureHostPermission(baseUrl: string): Promise<void> {
     if (!granted) {
       throw new ReviewError({
         code: "permission",
-        message: `Grant access to ${origin} from the Nit AI popup or options page, then try again.`,
+        message: `Grant access to ${origin} from the Mercury AI popup or options page, then try again.`,
       });
     }
   } catch (error) {
@@ -40,7 +40,7 @@ async function ensureHostPermission(baseUrl: string): Promise<void> {
 
 async function callProvider(settings: Settings, messages: ReturnType<typeof buildReviewMessages>, jsonMode = true): Promise<string> {
   if (!settings.apiKey.trim()) {
-    throw new ReviewError({ code: "missing_key", message: "Add an API key in the Nit AI popup or options page." });
+    throw new ReviewError({ code: "missing_key", message: "Add an API key in the Mercury AI popup or options page." });
   }
 
   await ensureHostPermission(settings.baseUrl);

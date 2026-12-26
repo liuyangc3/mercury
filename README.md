@@ -1,4 +1,4 @@
-# Nit AI
+# Mercury AI
 
 Chrome extension (Manifest V3) that adds inline AI code review suggestions on GitHub and GitHub Enterprise Server. It is inspired by [nit](https://github.com/sidwebworks/nit): quiet notes sit under the lines you are reading, and nothing is posted to GitHub unless you copy a suggestion yourself.
 
@@ -12,13 +12,13 @@ You can load a pre-built `dist/` folder, or build that folder from source. Eithe
 
 Use this if you already have a built extension.
 
-1. If you received `nit-ai-chrome-extension.zip`, unzip it. The unzipped folder is the unpacked extension and should contain `manifest.json`.
+1. If you received `mercury-ai-chrome-extension.zip`, unzip it. The unzipped folder is the unpacked extension and should contain `manifest.json`.
 2. If this repository already contains a `dist/` folder with `manifest.json`, use that folder.
 3. Open Chrome and go to `chrome://extensions`.
 4. Turn on **Developer mode** (top-right).
 5. Click **Load unpacked**.
 6. Select the unzipped folder, or the repository `dist/` folder.
-7. Pin **Nit AI** from the puzzle-piece menu if you want the popup on the toolbar.
+7. Pin **Mercury AI** from the puzzle-piece menu if you want the popup on the toolbar.
 
 Do **not** select the repository root. Chrome needs the built files in `dist/` (`manifest.json`, `background.js`, `content.js`, `popup.html`, `options.html`, and `icons/`).
 
@@ -28,7 +28,7 @@ Requirements: Node.js 18+ and npm.
 
 ```sh
 git clone <this-repository-url>
-cd github-nit-ai
+cd mercury
 npm install
 npm run build
 ```
@@ -42,11 +42,11 @@ Then load it in Chrome:
 3. Click **Load unpacked**.
 4. Select the `dist/` folder inside the repository.
 
-After you change source files, run `npm run build` again, then click the reload icon on the Nit AI card in `chrome://extensions`.
+After you change source files, run `npm run build` again, then click the reload icon on the Mercury AI card in `chrome://extensions`.
 
 ## Configure the AI provider
 
-Open the Nit AI popup, or click **Settings** to open the options page. After saving, Chrome asks for permission to reach the provider host. Click **Allow**, then **Test connection**.
+Open the Mercury AI popup, or click **Settings** to open the options page. After saving, Chrome asks for permission to reach the provider host. Click **Allow**, then **Test connection**.
 
 ### LiteLLM / OpenAI-compatible (default)
 
@@ -56,7 +56,7 @@ Open the Nit AI popup, or click **Settings** to open the options page. After sav
    litellm --port 4000
    ```
 
-2. In Nit AI, set:
+2. In Mercury AI, set:
    - **Provider:** `LiteLLM / OpenAI-compatible`
    - **Base URL:** `http://localhost:4000/v1` (or your LiteLLM / proxy URL)
    - **API key:** your LiteLLM or upstream provider key
@@ -102,7 +102,7 @@ API keys are stored in `chrome.storage.local` on this browser profile. LLM reque
 
 `https://github.com/*` works out of the box. For GitHub Enterprise Server:
 
-1. Open the Nit AI popup or the options page.
+1. Open the Mercury AI popup or the options page.
 2. Under **GitHub Enterprise**, enter only the hostname, for example `git.company.com`.
    - A full URL is also accepted and normalized, for example `https://git.company.com/`.
    - Do not add `github.com`; that host is already enabled.
@@ -116,7 +116,7 @@ To remove a host, click **Remove** next to it. After adding or removing a host, 
 
 Open a pull request **Files changed** view or a repository **blob** view.
 
-- **Nit** on a file header analyzes that file.
+- **Mercury** on a file header analyzes that file.
 - **Analyze visible** reviews the files currently on screen.
 - Select a range and press **Alt+I**, or use **Analyze selection**.
 - **Alt+]** / **Alt+[** move between findings. **Esc** dismisses the focused card.

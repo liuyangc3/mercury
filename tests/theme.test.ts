@@ -10,11 +10,11 @@ describe("dark theme application", () => {
     expect(detectTheme()).toBe("light");
   });
 
-  it("applies dark theme tokens to the toolbar and per-file Nit button", () => {
+  it("applies dark theme tokens to the toolbar and per-file Mercury button", () => {
     document.documentElement.setAttribute("data-color-mode", "dark");
     document.body.innerHTML = `
       <div id="nit-ai-toolbar" class="nit-ai-toolbar"></div>
-      <button class="nit-ai-file-btn" type="button">Nit</button>
+      <button class="nit-ai-file-btn" type="button">Mercury</button>
     `;
     expect(applyPageTheme()).toBe("dark");
     expect(document.getElementById("nit-ai-toolbar")?.dataset.theme).toBe("dark");

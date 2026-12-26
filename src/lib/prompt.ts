@@ -10,7 +10,7 @@ function languageInstruction(settings: Settings): string {
 export function buildReviewMessages(request: ReviewRequest, settings: Settings, truncated: boolean): ChatMessage[] {
   const custom = settings.customInstructions.trim();
   const system = [
-    "You are Nit, a careful senior code reviewer.",
+    "You are Mercury, a careful senior code reviewer.",
     "Return ONLY a JSON object with this shape:",
     '{"findings":[{"line":12,"endLine":12,"side":"RIGHT","severity":"bug|security|performance|nit|readability","category":"bug","title":"short title","explanation":"what is wrong and why","suggestion":"concrete improvement","suggestedCode":"optional replacement snippet"}]}',
     "Rules:",

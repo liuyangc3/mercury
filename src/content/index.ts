@@ -56,7 +56,7 @@ function ensureToolbar(): void {
     toolbar.className = "nit-ai-toolbar";
     toolbar.innerHTML = `
       <div class="nit-ai-toolbar-title">
-        <span>Nit AI</span>
+        <span>Mercury AI</span>
         <span class="nit-ai-toolbar-status">Ready</span>
       </div>
       <div class="nit-ai-toolbar-actions">
@@ -106,8 +106,8 @@ function injectFileButtons(): void {
     button.className = "nit-ai-file-btn";
     button.setAttribute(FILE_BTN_ATTR, "true");
     button.dataset.theme = applyPageTheme();
-    button.textContent = "Nit";
-    button.title = "Analyze this file with Nit AI (Alt+Shift+N)";
+    button.textContent = "Mercury";
+    button.title = "Analyze this file with Mercury AI (Alt+Shift+N)";
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -251,7 +251,7 @@ function showSelectionBar(): void {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "nit-ai-btn";
-  button.textContent = "Ask Nit";
+  button.textContent = "Ask Mercury";
   button.addEventListener("mousedown", (event) => {
     event.preventDefault();
     hideSelectionBar();
