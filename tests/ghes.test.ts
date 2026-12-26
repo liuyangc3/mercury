@@ -48,6 +48,12 @@ describe("GHES URL normalization", () => {
     expect(parseGithubLocation("https://git.company.com/acme/app/blob/main/src/a.ts")).toMatchObject({
       kind: "blob",
       path: "src/a.ts",
+      ref: "main",
+    });
+    expect(parseGithubLocation("https://github.com/acme/app/tree/main/src")).toMatchObject({
+      kind: "tree",
+      ref: "main",
+      path: "src",
     });
   });
 });

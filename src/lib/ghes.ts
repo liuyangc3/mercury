@@ -70,33 +70,43 @@ export function parseGithubLocation(url: string): {
   host: string;
   owner?: string;
   repo?: string;
-  kind: "pr-files" | "blob" | "commit" | "other";
+  kind: "pr-files" | "blob" | "tree" | "commit" | "other";
   pullNumber?: string;
   path?: string;
+  ref?: string;
+  sha?: string;
 } {
   const parsed = new URL(url);
   const parts = parsed.pathname.split("/").filter(Boolean);
   const owner = parts[0];
   const repo = parts[1];
   const section = parts[2];
+  const shaParam = parsed.searchParams.get("sha") || parsed.searchParams.get("commit") || undefined;
 
-  if (owner && repo && section === "pull" && (parts[4] === "files" || parts[4] === "changes")) {
+  if (owner && repo && section === "pull" && (parts[4] === "files" || parts[4] === "changes" || !parts[4])) {
     return {
       host: parsed.host,
       owner,
       repo,
-      kind: "pr-files",
+      kind: parts[4] === "files" || parts[4] === "changes" ? "pr-files" : "other",
       pullNumber: parts[3],
+      sha: shaParam,
     };
   }
 
-  if (owner && repo && (section === "blob" || section === "blame")) {
+  if (owner && repo && (section === "blob" || section === "blame" || section === "tree" || section === "raw")) {
+    const rest = parts.slice(3);
+    const ref = rest[0];
+    const path = rest.slice(1).join("/");
+    const sha = ref && /^[0-9a-f]{7,40}$/i.test(ref) ? ref : shaParam;
     return {
       host: parsed.host,
       owner,
       repo,
-      kind: "blob",
-      path: parts.slice(4).join("/"),
+      kind: section === "tree" ? "tree" : "blob",
+      ref,
+      sha,
+      path: path || undefined,
     };
   }
 
@@ -106,8 +116,10 @@ export function parseGithubLocation(url: string): {
       owner,
       repo,
       kind: "commit",
+      sha: parts[3] || shaParam,
+      ref: parts[3],
     };
   }
 
-  return { host: parsed.host, owner, repo, kind: "other" };
+  return { host: parsed.host, owner, repo, kind: "other", sha: shaParam };
 }

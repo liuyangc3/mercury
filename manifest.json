@@ -23,7 +23,7 @@
     "type": "module"
   },
   "permissions": ["storage", "scripting", "activeTab"],
-  "host_permissions": ["https://github.com/*"],
+  "host_permissions": ["https://github.com/*", "https://api.github.com/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "content_scripts": [
     {

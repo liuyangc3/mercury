@@ -31,18 +31,27 @@ export function originPatternFromBaseUrl(baseUrl: string): string {
   return `${url.origin}/*`;
 }
 
+export interface ProviderRequestOptions {
+  jsonMode?: boolean;
+  tools?: unknown[];
+  rawMessages?: unknown[];
+}
+
 export function buildOpenAIRequest(
   settings: Settings,
   messages: ChatMessage[],
-  options: { jsonMode?: boolean } = {},
+  options: ProviderRequestOptions = {},
 ): BuiltRequest {
   const url = joinUrl(settings.baseUrl, "chat/completions");
   const body: Record<string, unknown> = {
     model: settings.model,
-    messages,
+    messages: options.rawMessages ?? messages,
     temperature: 0.2,
   };
-  if (options.jsonMode !== false) {
+  if (options.tools?.length) {
+    body.tools = options.tools;
+    body.tool_choice = "auto";
+  } else if (options.jsonMode !== false) {
     body.response_format = { type: "json_object" };
   }
   return {
@@ -55,13 +64,32 @@ export function buildOpenAIRequest(
   };
 }
 
-export function buildAnthropicRequest(settings: Settings, messages: ChatMessage[]): BuiltRequest {
-  const system = messages.filter((message) => message.role === "system").map((message) => message.content).join("\n\n");
-  const converted = messages
+export function buildAnthropicRequest(
+  settings: Settings,
+  messages: ChatMessage[],
+  options: ProviderRequestOptions = {},
+): BuiltRequest {
+  const source = (options.rawMessages ?? messages) as Array<{ role?: string; content?: unknown }>;
+  const system = source
+    .filter((message) => message.role === "system")
+    .map((message) => (typeof message.content === "string" ? message.content : ""))
+    .join("\n\n");
+  const converted = source
     .filter((message) => message.role !== "system")
-    .map((message) => ({ role: message.role === "assistant" ? "assistant" : "user", content: message.content }));
+    .map((message) => ({
+      role: message.role === "assistant" ? "assistant" : "user",
+      content: message.content ?? "",
+    }));
   const base = settings.baseUrl.replace(/\/+$/, "");
   const url = base.endsWith("/v1") ? `${base}/messages` : `${base}/v1/messages`;
+  const body: Record<string, unknown> = {
+    model: settings.model,
+    max_tokens: 2048,
+    temperature: 0.2,
+    system,
+    messages: converted,
+  };
+  if (options.tools?.length) body.tools = options.tools;
   return {
     url,
     headers: {
@@ -69,23 +97,17 @@ export function buildAnthropicRequest(settings: Settings, messages: ChatMessage[
       "x-api-key": settings.apiKey,
       "anthropic-version": "2023-06-01",
     },
-    body: {
-      model: settings.model,
-      max_tokens: 2048,
-      temperature: 0.2,
-      system,
-      messages: converted,
-    },
+    body,
   };
 }
 
 export function buildProviderRequest(
   settings: Settings,
   messages: ChatMessage[],
-  options: { jsonMode?: boolean } = {},
+  options: ProviderRequestOptions = {},
 ): BuiltRequest {
   return resolveApiStyle(settings) === "anthropic"
-    ? buildAnthropicRequest(settings, messages)
+    ? buildAnthropicRequest(settings, messages, options)
     : buildOpenAIRequest(settings, messages, options);
 }
 

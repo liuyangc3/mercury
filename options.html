@@ -49,6 +49,23 @@
           <input id="max-chars" type="number" min="2000" max="200000" step="1000" />
         </label>
         <label class="check"><input id="auto-analyze" type="checkbox" /> Auto-analyze visible files</label>
+        <label class="check"><input id="mcp-context" type="checkbox" /> Enable cross-repo MCP context during review</label>
+        <p class="hint">When enabled, Mercury can read related files through built-in read, glob, rg, and virtual write tools. If a model cannot call tools, review falls back to the original single-shot flow.</p>
+      </section>
+
+      <section>
+        <h2>GitHub access</h2>
+        <p class="hint">By default Mercury reuses your signed-in GitHub or GHES browser session. An optional personal access token uses the official REST API for higher rate limits and cross-repo reads.</p>
+        <label>github.com personal access token
+          <input id="github-pat" type="password" autocomplete="off" placeholder="Optional PAT for github.com" />
+        </label>
+        <div id="ghes-pat-list"></div>
+      </section>
+
+      <section>
+        <h2>Repository cache</h2>
+        <p id="cache-stats" class="hint">Loading cache status…</p>
+        <button id="clear-cache" type="button">Clear repo cache</button>
       </section>
 
       <section>
