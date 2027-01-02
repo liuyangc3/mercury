@@ -195,4 +195,21 @@ document.querySelector("#open-options")?.addEventListener("click", () => {
   void chrome.runtime.openOptionsPage();
 });
 
+document.querySelector("#open-chat")?.addEventListener("click", () => {
+  void (async () => {
+    try {
+      const current = await chrome.windows.getCurrent();
+      if (chrome.sidePanel?.open && current.id !== undefined) {
+        await chrome.sidePanel.open({ windowId: current.id });
+        window.close();
+        return;
+      }
+    } catch {
+      // Fall back to a full chat tab when the side panel cannot open.
+    }
+    await chrome.tabs.create({ url: chrome.runtime.getURL("chat.html?mode=tab") });
+    window.close();
+  })().catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Could not open chat.", "error"));
+});
+
 void load();

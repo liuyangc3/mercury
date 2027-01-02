@@ -130,7 +130,51 @@ export class VirtualOverlay {
       }
     }
   }
+
+  snapshot(): OverlaySnapshot {
+    const next: OverlaySnapshot = {};
+    for (const [key, bucket] of this.files.entries()) {
+      if (bucket.size === 0) continue;
+      const files: Record<string, OverlayRecordSnapshot> = {};
+      for (const [path, record] of bucket.entries()) {
+        files[path] = { original: record.original, content: record.content, deleted: record.deleted };
+      }
+      next[key] = files;
+    }
+    return next;
+  }
+
+  restore(snapshot: OverlaySnapshot | null | undefined): void {
+    this.files.clear();
+    if (!snapshot) return;
+    for (const [key, files] of Object.entries(snapshot)) {
+      const bucket = new Map<string, OverlayRecord>();
+      for (const [path, record] of Object.entries(files ?? {})) {
+        bucket.set(path, {
+          original: record.original ?? null,
+          content: typeof record.content === "string" ? record.content : "",
+          deleted: Boolean(record.deleted),
+        });
+      }
+      if (bucket.size > 0) this.files.set(key, bucket);
+    }
+  }
+
+  isEmpty(): boolean {
+    for (const bucket of this.files.values()) {
+      if (bucket.size > 0) return false;
+    }
+    return true;
+  }
 }
+
+export interface OverlayRecordSnapshot {
+  original: string | null;
+  content: string;
+  deleted: boolean;
+}
+
+export type OverlaySnapshot = Record<string, Record<string, OverlayRecordSnapshot>>;
 
 export function normalizePath(path: string): string {
   return path.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");

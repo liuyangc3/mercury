@@ -34,6 +34,16 @@ function currentRepoContext(): RepoContext | undefined {
   return resolveRepoContextFromUrl(location.href, document) ?? undefined;
 }
 
+async function openChat(): Promise<void> {
+  const context = currentRepoContext() ?? null;
+  try {
+    const response = await sendMessage({ type: "OPEN_CHAT", payload: { context } });
+    if (!response.ok) throw new Error(response.error?.message ?? "Could not open chat.");
+  } catch {
+    window.open(chrome.runtime.getURL("chat.html?mode=tab"), "_blank");
+  }
+}
+
 function isReviewPage(): boolean {
   const info = parseGithubLocation(location.href);
   return info.kind === "pr-files" || info.kind === "blob" || info.kind === "commit";
@@ -69,6 +79,7 @@ function ensureToolbar(): void {
       <div class="nit-ai-toolbar-actions">
         <button class="nit-ai-btn" data-action="page" type="button">Analyze visible</button>
         <button class="nit-ai-btn" data-action="selection" type="button">Analyze selection</button>
+        <button class="nit-ai-btn" data-action="chat" type="button">Chat</button>
         <button class="nit-ai-btn" data-action="clear" type="button">Clear</button>
         <button class="nit-ai-btn" data-action="copy-patch" type="button" hidden>Copy patch</button>
         <button class="nit-ai-btn" data-action="export-patch" type="button" hidden>Export .patch</button>
@@ -85,6 +96,7 @@ function ensureToolbar(): void {
       const action = target.dataset.action;
       if (action === "page") void analyzeFiles(visibleFiles());
       if (action === "selection") void analyzeSelection();
+      if (action === "chat") void openChat();
       if (action === "clear") resetFindings();
       if (action === "copy-patch") void copyLatestPatch();
       if (action === "export-patch") exportLatestPatch();

@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => {
           background: resolve(__dirname, "src/background/service-worker.ts"),
           popup: resolve(__dirname, "popup.html"),
           options: resolve(__dirname, "options.html"),
+          chat: resolve(__dirname, "chat.html"),
         },
         output: {
           entryFileNames: "[name].js",
